@@ -18,7 +18,7 @@ jobs:
     permissions: {}
     env:
       # renovate: datasource=pypi depName=uv
-      UV_VERSION: 0.13.9
+      UV_VERSION: 0.13.10
     steps:
     - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
