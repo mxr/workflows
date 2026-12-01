@@ -1,0 +1,38 @@
+name: Renovate release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: renovate-release
+  cancel-in-progress: false
+
+jobs:
+  tag-patch:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged && github.event.pull_request.user.login == 'renovate[bot]')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: main
+        # admin PAT bypasses the main ruleset, and its tag push triggers release.yml
+        token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+    - name: Tag patch release
+      shell: bash
+      run: |
+        set -euo pipefail
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        IFS=. read -r major minor patch < .version
+        new="$major.$minor.$((patch + 1))"
+        printf '%s\n' "$new" > .version
+        git commit --quiet --message "v$new" .version
+        git tag "v$new"
+        git push origin main "refs/tags/v$new"
