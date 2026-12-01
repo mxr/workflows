@@ -22,10 +22,12 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         ref: main
-        # admin PAT bypasses the main ruleset, and its tag push triggers release.yml
-        token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+        persist-credentials: false
     - name: Tag patch release
       shell: bash
+      env:
+        # admin PAT bypasses the main ruleset, and its tag push triggers release.yml
+        GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
       run: |
         set -euo pipefail
         git config user.name 'github-actions[bot]'
@@ -35,4 +37,4 @@ jobs:
         printf '%s\n' "$new" > .version
         git commit --quiet --message "v$new" .version
         git tag "v$new"
-        git push origin main "refs/tags/v$new"
+        git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main "refs/tags/v$new"
