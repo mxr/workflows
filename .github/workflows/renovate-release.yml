@@ -22,14 +22,24 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         ref: main
+        fetch-depth: 0
         persist-credentials: false
     - name: Tag patch release
       shell: bash
       env:
         # admin PAT bypasses the main ruleset, and its tag push triggers release.yml
         GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+        MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       run: |
         set -euo pipefail
+        if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          # public workflows are the reusable ones (on: workflow_call)
+          files="$(git diff --name-only --diff-filter=d "$MERGE_SHA^" "$MERGE_SHA" -- .github/workflows)"
+          if [[ -z "$files" ]] || ! xargs grep -Eq '^[[:space:]]*workflow_call:' <<< "$files"; then
+            echo 'no public workflow changes, skipping'
+            exit 0
+          fi
+        fi
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
         IFS=. read -r major minor patch < .version
