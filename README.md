@@ -6,8 +6,8 @@ Reusable GitHub Actions workflows. Also hosts personal cron workflows.
 
 ### `pre-commit-typing`
 
-Runs `mypy`, `ty`, or `pyright` type checking via pre-commit. Extracts typing hooks from your `.pre-commit-config.yaml`
-and runs them in isolation.
+Runs `mypy`, `pyrefly`, `pyright`, `ty`, or `zuban` type checking via pre-commit. Extracts typing hooks from your
+`.pre-commit-config.yaml` and runs them in isolation.
 
 **Requirements:**
 
