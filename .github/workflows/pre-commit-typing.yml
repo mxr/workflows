@@ -41,7 +41,7 @@ jobs:
         end
 
         hooks = config.fetch('repos').flat_map do |repo|
-          Array(repo['hooks']).select { |hook| %w[mypy pyright ty].include?(hook['id']) }.map do |hook|
+          Array(repo['hooks']).select { |hook| %w[mypy pyrefly-check pyright ty zuban].include?(hook['id']) }.map do |hook|
             {
               'id' => hook['id'],
               'config' => {
