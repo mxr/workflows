@@ -1,0 +1,62 @@
+name: Auto-merge
+
+on:
+  schedule:
+  - cron: 7-59/10 * * * *
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+    - name: Enable auto-merge on bot PRs
+      shell: bash
+      env:
+        GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+        # only repos synced by mxr/base, since their rulesets require checks. A PR without required checks merges right away
+        QUERY: |
+          query($q: String!) {
+            search(query: $q, type: ISSUE, first: 100) {
+              nodes {
+                ... on PullRequest {
+                  url
+                  title
+                  isDraft
+                  isCrossRepository
+                  headRefOid
+                  author { __typename login }
+                  autoMergeRequest { enabledAt }
+                  repository { baseYml: object(expression: "HEAD:.github/base.yml") { id } }
+                }
+              }
+            }
+          }
+        # GitHub sets a PR's author from the credentials that opened it, but anyone can forge a commit's author.
+        # Bot logins have no [bot] suffix here, so check __typename to rule out a user with the same login
+        FILTER: |
+          .data.search.nodes[]
+          | select(.repository.baseYml and .autoMergeRequest == null and (.isDraft or .isCrossRepository | not))
+          | select(.author.__typename == "Bot")
+          | select(
+              (.author.login | IN("renovate", "mxr-base-sync"))
+              or (.author.login == "pre-commit-ci" and .title == "[pre-commit.ci] pre-commit autoupdate")
+            )
+          | [.url, .headRefOid]
+          | @tsv
+      run: |
+        set -euo pipefail
+        prs="$(gh api graphql -f query="$QUERY" -f q='user:mxr is:pr is:open archived:false author:app/renovate author:app/pre-commit-ci author:app/mxr-base-sync' --jq "$FILTER")"
+        while IFS=$'\t' read -r url sha; do
+          [[ -n "$url" ]] || continue
+          echo "enabling auto-merge on $url"
+          # one PR that can't merge, such as one with conflicts, shouldn't block the rest
+          gh pr merge "$url" --auto --squash --match-head-commit "$sha" || echo "::warning::could not enable auto-merge on $url"
+        done <<< "$prs"
