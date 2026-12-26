@@ -1,20 +1,19 @@
-name: Renovate release
+name: Patch release
 
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches: [main]
+    paths: [.github/workflows/**]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: renovate-release
+  group: patch-release
   cancel-in-progress: false
 
 jobs:
   tag-patch:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged && github.event.pull_request.user.login == 'renovate[bot]')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions: {}
@@ -29,12 +28,12 @@ jobs:
       env:
         # admin PAT bypasses the main ruleset, and its tag push triggers release.yml
         GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
-        MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       run: |
         set -euo pipefail
-        if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+        if [[ "$GITHUB_EVENT_NAME" == push ]]; then
           # public workflows are the reusable ones (on: workflow_call)
-          files="$(git diff --name-only --diff-filter=d "$MERGE_SHA^" "$MERGE_SHA" -- .github/workflows)"
+          # diff against the last tag since concurrency can drop queued runs
+          files="$(git diff --name-only --diff-filter=d "$(git describe --tags --abbrev=0)" HEAD -- .github/workflows)"
           if [[ -z "$files" ]] || ! xargs grep -Eq '^[[:space:]]*workflow_call:' <<< "$files"; then
             echo 'no public workflow changes, skipping'
             exit 0
