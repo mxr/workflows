@@ -11,6 +11,7 @@ jobs:
   keepalive:
     name: GitHub Workflow Immortality
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions: {}
     steps:
     - name: Keep cronjob based triggers of GitHub workflows alive
