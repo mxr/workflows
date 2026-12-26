@@ -30,39 +30,30 @@ jobs:
       id: config
       shell: bash
       run: |
-        ruby <<'RUBY'
-        require 'json'
-        require 'yaml'
-
-        config = YAML.load_file('.pre-commit-config.yaml')
-        python = config.dig('default_language_version', 'python')
-        if python.nil?
-          warn 'default_language_version.python is required'
+        config="$(yq -o=json .pre-commit-config.yaml)"
+        python="$(jq -r '.default_language_version.python // empty' <<< "$config")"
+        if [[ -z "$python" ]]; then
+          echo 'default_language_version.python is required' >&2
           exit 1
-        end
+        fi
 
-        hooks = config.fetch('repos').flat_map do |repo|
-          Array(repo['hooks']).select { |hook| %w[mypy pyrefly-check pyright ty zuban].include?(hook['id']) }.map do |hook|
-            {
-              'id' => hook['id'],
-              'config' => {
-                'default_language_version' => {'python' => python},
-                'repos' => [repo.merge('hooks' => [hook])],
-              }.to_yaml,
-            }
-          end
-        end
-
-        if hooks.empty?
-          warn 'python typing pre-commit hook is required'
+        # each hook's config is a JSON string, which pre-commit reads as YAML
+        hooks="$(jq -c --arg python "$python" '[
+          .repos[]
+          | . as $repo
+          | .hooks[]?
+          | select(.id | IN("mypy", "pyrefly-check", "pyright", "ty", "zuban"))
+          | {id, config: ({default_language_version: {python: $python}, repos: [$repo + {hooks: [.]}]} | tojson)}
+        ]' <<< "$config")"
+        if [[ "$hooks" == '[]' ]]; then
+          echo 'python typing pre-commit hook is required' >&2
           exit 1
-        end
+        fi
 
-        File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |f|
-          f.puts "hooks=#{hooks.to_json}"
-          f.puts "python-version=#{python.delete_prefix('python')}"
-        end
-        RUBY
+        {
+          echo "hooks=$hooks"
+          echo "python-version=${python#python}"
+        } >> "$GITHUB_OUTPUT"
 
   pre-commit-typing:
     name: pre-commit-typing (${{ matrix.hook.id }})
