@@ -25,6 +25,7 @@ jobs:
   tox:
     name: ${{ inputs.os }} / ${{ matrix.env }}
     runs-on: ${{ inputs.os }}
+    timeout-minutes: 10
     env:
       # uv cache and checkout are on different drives on Windows, so hardlinks fail
       UV_LINK_MODE: copy
