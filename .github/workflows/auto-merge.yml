@@ -54,9 +54,10 @@ jobs:
       run: |
         set -euo pipefail
         prs="$(gh api graphql -f query="$QUERY" -f q='user:mxr is:pr is:open archived:false author:app/renovate author:app/pre-commit-ci author:app/mxr-base-sync' --jq "$FILTER")"
-        while IFS=$'\t' read -r url sha; do
-          [[ -n "$url" ]] || continue
-          echo "enabling auto-merge on $url"
+        enable_auto_merge() {
+          echo "enabling auto-merge on $1"
           # one PR that can't merge, such as one with conflicts, shouldn't block the rest
-          gh pr merge "$url" --auto --squash --match-head-commit "$sha" || echo "::warning::could not enable auto-merge on $url"
-        done <<< "$prs"
+          gh pr merge "$1" --auto --squash --match-head-commit "$2" || echo "::warning::could not enable auto-merge on $1"
+        }
+        export -f enable_auto_merge
+        xargs -r -P 5 -L 1 bash -c 'enable_auto_merge "$@"' _ <<< "$prs"
